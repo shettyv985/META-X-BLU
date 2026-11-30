@@ -1,0 +1,8 @@
+{
+  "name": "shopify-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Forwards allowlisted Shopify Admin API calls from a fixed IP range.",
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.js" }
+}
