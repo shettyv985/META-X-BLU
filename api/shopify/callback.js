@@ -1,7 +1,7 @@
 // Step 2 of the one-time install. Shopify returns here after "Install".
 // Checks Shopify's signature, swaps the code for an offline access token and shows it ONCE
 // so you can paste it into Vercel as SHOPIFY_<KEY>_TOKEN. The token is not stored or logged.
-const { store, checkState, checkShopifyHmac } = require("../../lib/shopify");
+const { store, checkState, checkShopifyHmac, shopPost } = require("../../lib/shopify");
 
 function page(title, body) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${title}</title>
@@ -22,12 +22,12 @@ module.exports = async function handler(req, res) {
   if (!checkState(q.state, st.clientSecret) || !checkShopifyHmac(q, st.clientSecret)) {
     res.statusCode = 400; return res.end(page("Install failed", "<p>Security check failed or the link expired. Start again from the install link.</p>"));
   }
-  const r = await fetch(`https://${st.shop}/admin/oauth/access_token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ client_id: st.clientId, client_secret: st.clientSecret, code: q.code }),
-  });
-  const body = await r.json().catch(() => ({}));
+  let r, body = {};
+  try {
+    const rr = await shopPost(st, "/admin/oauth/access_token", { "Content-Type": "application/json", Accept: "application/json" },
+      JSON.stringify({ client_id: st.clientId, client_secret: st.clientSecret, code: q.code }));
+    r = { ok: rr.ok, status: rr.status }; try { body = JSON.parse(rr.text); } catch {}
+  } catch (e) { r = { ok: false, status: 502 }; }
   if (!r.ok || !body.access_token) {
     res.statusCode = 502;
     return res.end(page("Install failed", `<p>Shopify did not return a token (${r.status}). Try again.</p>`));
