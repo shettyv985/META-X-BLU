@@ -22,13 +22,13 @@ const TOOLS = [
   {
     name: "get_product_sales",
     description: "Sales per product variant for a period, using Shopify Analytics definitions: net items sold, gross sales, discounts, returns, net sales, total sales and orders, best sellers (by total sales) first. Includes product/variant IDs and SKU.",
-    inputSchema: { type: "object", properties: { ...STORE_PROP, ...DATE_PROPS, limit: { type: "integer", description: "Max rows, default 50." } }, required: ["store"] },
+    inputSchema: { type: "object", properties: { ...STORE_PROP, ...DATE_PROPS, limit: { type: "integer", description: "Max rows, default 25 (best sellers first)." } }, required: ["store"] },
     annotations: { readOnlyHint: true },
   },
   {
     name: "list_products",
     description: "Products with status, variants, prices and stock on hand.",
-    inputSchema: { type: "object", properties: { ...STORE_PROP, search: { type: "string", description: "Optional Shopify product search, e.g. 'title:*goat*' or 'status:active'." }, limit: { type: "integer", description: "Default 100, max 250." } }, required: ["store"] },
+    inputSchema: { type: "object", properties: { ...STORE_PROP, search: { type: "string", description: "Optional Shopify product search, e.g. 'title:*goat*' or 'status:active'." }, limit: { type: "integer", description: "Default 25, max 250. Use search to find specific products." } }, required: ["store"] },
     annotations: { readOnlyHint: true },
   },
   {
@@ -189,7 +189,7 @@ async function callTool(name, a = {}, locked) {
   if (name === "get_product_sales") {
     const info = await shopInfo(st);
     const { since, until } = dateRange(a, info.timezone);
-    const limit = Math.min(Math.max(parseInt(a.limit || 50, 10), 1), 500);
+    const limit = Math.min(Math.max(parseInt(a.limit || 25, 10), 1), 500);
     const res = await sqlWithReturns(st, ret => `FROM sales SHOW net_items_sold, gross_sales, discounts, ${ret}, net_sales, total_sales, orders GROUP BY product_id, product_title, product_variant_id, product_variant_title, product_variant_sku SINCE ${since} UNTIL ${until} ORDER BY total_sales DESC LIMIT ${limit}`);
     return {
       store: st.label, since, until, currency: info.currency, timezone: info.timezone,
@@ -205,7 +205,7 @@ async function callTool(name, a = {}, locked) {
     };
   }
   if (name === "list_products") {
-    const limit = Math.min(Math.max(parseInt(a.limit || 100, 10), 1), 250);
+    const limit = Math.min(Math.max(parseInt(a.limit || 25, 10), 1), 250);
     const d = await gql(st, `query($q:String,$n:Int!){ products(first:$n, query:$q){ nodes{ id title status productType vendor totalInventory
       variants(first:20){ nodes{ title sku price inventoryQuantity } } } } }`, { q: a.search || null, n: limit });
     return { store: st.label, products: d.products.nodes };
@@ -239,7 +239,7 @@ async function handleMessage(m, locked) {
   if (method === "tools/call") {
     try {
       const out = await callTool(params && params.name, (params && params.arguments) || {}, locked);
-      return ok(id, { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: out, isError: false });
+      return ok(id, { content: [{ type: "text", text: JSON.stringify(out) }], isError: false });
     } catch (e) { return ok(id, { content: [{ type: "text", text: String(e.message || e) }], isError: true }); }
   }
   return err(id, -32601, `Method not found: ${method}`);
