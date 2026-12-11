@@ -1,7 +1,7 @@
 // Blusteak Shopify read-only MCP server.
 // Endpoint: https://<project>.vercel.app/api/shopify/mcp/<MCP_PATH_KEY>
 // Every Shopify call is a read query; there are no mutations anywhere in this file.
-const { storeKeys, store, safeEqual, gql } = require("../../../lib/shopify");
+const { storeKeys, store, safeEqual, gql, isInstalled } = require("../../../lib/shopify");
 
 const SERVER_INFO = { name: "blu-shopify", version: "1.1.0" };
 const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -134,7 +134,7 @@ async function callTool(name, a = {}, locked) {
   if (locked) a = { ...a, store: locked };
   if (name === "list_stores") {
     const keys = locked ? [locked] : storeKeys();
-    return { stores: keys.map(k => { const s = store(k); return { store: s.key, label: s.label, shop: s.shop, installed: !!s.token }; }) };
+    return { stores: await Promise.all(keys.map(async k => { const s = store(k); return { store: s.key, label: s.label, shop: s.shop, installed: await isInstalled(s) }; })) };
   }
   const st = store(a.store);
   if (name === "get_sales_summary") {
