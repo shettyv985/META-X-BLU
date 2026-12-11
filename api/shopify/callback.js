@@ -1,7 +1,7 @@
 // Step 2 of the one-time install. Shopify returns here after "Install".
 // Checks Shopify's signature, swaps the code for an offline access token and shows it ONCE
 // so you can paste it into Vercel as SHOPIFY_<KEY>_TOKEN. The token is not stored or logged.
-const { store, checkState, checkShopifyHmac, shopPost } = require("../../lib/shopify");
+const { store, checkState, checkShopifyHmac, shopPost, saveTokens } = require("../../lib/shopify");
 
 function page(title, body) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>${title}</title>
@@ -25,12 +25,20 @@ module.exports = async function handler(req, res) {
   let r, body = {};
   try {
     const rr = await shopPost(st, "/admin/oauth/access_token", { "Content-Type": "application/json", Accept: "application/json" },
-      JSON.stringify({ client_id: st.clientId, client_secret: st.clientSecret, code: q.code }));
+      JSON.stringify(st.expiring ? { client_id: st.clientId, client_secret: st.clientSecret, code: q.code, expiring: 1 } : { client_id: st.clientId, client_secret: st.clientSecret, code: q.code }));
     r = { ok: rr.ok, status: rr.status }; try { body = JSON.parse(rr.text); } catch {}
   } catch (e) { r = { ok: false, status: 502 }; }
   if (!r.ok || !body.access_token) {
     res.statusCode = 502;
     return res.end(page("Install failed", `<p>Shopify did not return a token (${r.status}). Try again.</p>`));
+  }
+  if (st.expiring) {
+    // Expiring tokens are saved straight to the token store and refreshed automatically: nothing to copy.
+    try { await saveTokens(st, body); }
+    catch (e) { res.statusCode = 500; return res.end(page("Install failed", `<p>Could not save the token: ${String(e.message || e).replace(/</g, "")}</p>`)); }
+    res.statusCode = 200;
+    return res.end(page(`${st.label}: connected`, `<p>Granted scopes: <b>${String(body.scope || "").replace(/</g, "")}</b></p>
+<p>The connection is saved and renews itself automatically. Nothing to copy. You can close this tab.</p>`));
   }
   const varName = `SHOPIFY_${st.key.toUpperCase()}_TOKEN`;
   res.statusCode = 200;
