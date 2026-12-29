@@ -93,3 +93,11 @@ Per client: `GA_<KEY>_PROPERTY_ID` (numeric GA4 property ID) and optional `GA_<K
 To add a client: in GA4 → Admin → Property access management, add the service account email as **Viewer**, then add the two env vars and redeploy.
 
 Tools: get_overview, get_breakdown (channel, source_medium, campaign, page, landing_page, country, city, device, new_vs_returning, event, product, date), get_realtime, run_report.
+
+## Results by campaign type (Manorama)
+`TRACKING` in `lib/meta.js` sets which event counts as the result for a client's campaign types, matched on the campaign name:
+- E-paper: custom conversion "Mkart e-paper" (`1180979471556606`)
+- App install / app promotion: Mobile app install
+- Techspectations: Website purchase
+
+Each `get_ad_performance` row gets `tracked_result`, and `get_account_overview` gets `tracked_results`. Other custom conversions show only with `detail=full`. Clients without a `TRACKING` entry are unchanged.
